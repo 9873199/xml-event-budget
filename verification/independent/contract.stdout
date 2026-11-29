@@ -1,0 +1,31 @@
+..............FF                                                         [100%]
+================================== FAILURES ===================================
+_______________ test_target_without_data_still_has_text_budget ________________
+
+    def test_target_without_data_still_has_text_budget():
+     class T:
+      def start(self,t,a):pass
+      def end(self,t):pass
+      def close(self):return None
+     p=E.XMLParser(target=T(),budget=ParseBudget(max_text_chars=1))
+>    with pytest.raises(ParseBudgetExceeded):p.feed('<r>abcdef</r>');p.close()
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E    Failed: DID NOT RAISE ParseBudgetExceeded
+
+test_contract.py:53: Failed
+_____________ test_target_without_start_still_has_element_budget ______________
+
+    def test_target_without_start_still_has_element_budget():
+     class T:
+      def data(self,t):pass
+      def close(self):return None
+     p=E.XMLParser(target=T(),budget=ParseBudget(max_elements=1))
+>    with pytest.raises(ParseBudgetExceeded):p.feed('<r><child/></r>');p.close()
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E    Failed: DID NOT RAISE ParseBudgetExceeded
+
+test_contract.py:59: Failed
+=========================== short test summary info ===========================
+FAILED test_contract.py::test_target_without_data_still_has_text_budget - Fai...
+FAILED test_contract.py::test_target_without_start_still_has_element_budget
+2 failed, 14 passed in 1.21s

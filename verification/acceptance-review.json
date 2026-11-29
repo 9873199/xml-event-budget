@@ -1,0 +1,16 @@
+{
+  "uid": 12846,
+  "score": 4,
+  "regression": {
+    "tests_run": 105,
+    "passed": 90,
+    "skipped": 15,
+    "failed": 0
+  },
+  "independent": {
+    "passed": 14,
+    "failed": 2
+  },
+  "root_cause": "Budget counting depends on installation of optional target callbacks; a target lacking data bypasses text counting, and a target lacking start bypasses element counting.",
+  "frozen_source_unchanged": true
+}

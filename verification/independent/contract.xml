@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="16" time="0.231" timestamp="2026-11-30T00:37:51.376558+08:00" hostname="DESKTOP-BPAMAV8"><testcase classname="test_contract" name="test_utf8_and_entity_accounting[1]" time="0.001" /><testcase classname="test_contract" name="test_utf8_and_entity_accounting[2]" time="0.002" /><testcase classname="test_contract" name="test_utf8_and_entity_accounting[3]" time="0.001" /><testcase classname="test_contract" name="test_utf8_and_entity_accounting[7]" time="0.002" /><testcase classname="test_contract" name="test_utf8_and_entity_accounting[100]" time="0.001" /><testcase classname="test_contract" name="test_limits_match_across_entries[parse]" time="0.001" /><testcase classname="test_contract" name="test_limits_match_across_entries[fromstring]" time="0.001" /><testcase classname="test_contract" name="test_limits_match_across_entries[feed]" time="0.001" /><testcase classname="test_contract" name="test_no_bad_start_reaches_target" time="0.001" /><testcase classname="test_contract" name="test_failure_is_sticky" time="0.001" /><testcase classname="test_contract" name="test_independent_reused_budget" time="0.001" /><testcase classname="test_contract" name="test_attribute_decoding_exact" time="0.001" /><testcase classname="test_contract" name="test_secret_not_in_exception_message" time="0.002" /><testcase classname="test_contract" name="test_dtd_still_forbidden" time="0.001" /><testcase classname="test_contract" name="test_target_without_data_still_has_text_budget" time="0.001"><failure message="Failed: DID NOT RAISE ParseBudgetExceeded">def test_target_without_data_still_has_text_budget():
+     class T:
+      def start(self,t,a):pass
+      def end(self,t):pass
+      def close(self):return None
+     p=E.XMLParser(target=T(),budget=ParseBudget(max_text_chars=1))
+&gt;    with pytest.raises(ParseBudgetExceeded):p.feed('&lt;r&gt;abcdef&lt;/r&gt;');p.close()
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E    Failed: DID NOT RAISE ParseBudgetExceeded
+
+test_contract.py:53: Failed</failure></testcase><testcase classname="test_contract" name="test_target_without_start_still_has_element_budget" time="0.001"><failure message="Failed: DID NOT RAISE ParseBudgetExceeded">def test_target_without_start_still_has_element_budget():
+     class T:
+      def data(self,t):pass
+      def close(self):return None
+     p=E.XMLParser(target=T(),budget=ParseBudget(max_elements=1))
+&gt;    with pytest.raises(ParseBudgetExceeded):p.feed('&lt;r&gt;&lt;child/&gt;&lt;/r&gt;');p.close()
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E    Failed: DID NOT RAISE ParseBudgetExceeded
+
+test_contract.py:59: Failed</failure></testcase></testsuite></testsuites>

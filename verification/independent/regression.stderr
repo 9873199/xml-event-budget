@@ -1,0 +1,10 @@
+......................................................................................sssssssssssssss...Exception ignored while calling deallocator <function GzipFile.__del__ at 0x0000022E5D220880>:
+Traceback (most recent call last):
+  File "C:\Users\Administrator\AppData\Local\Programs\Python\Python314\Lib\gzip.py", line 466, in __del__
+    if self.mode == WRITE and not self.closed:
+AttributeError: 'DefusedGzipDecodedResponse' object has no attribute 'mode'
+.
+----------------------------------------------------------------------
+Ran 105 tests in 0.060s
+
+OK (skipped=15)
