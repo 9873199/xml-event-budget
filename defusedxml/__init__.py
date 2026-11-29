@@ -10,11 +10,16 @@ from __future__ import print_function, absolute_import
 import warnings
 
 from .common import (
+    BudgetExceeded,
     DefusedXmlException,
     DTDForbidden,
     EntitiesForbidden,
     ExternalReferenceForbidden,
     NotSupportedError,
+    ParseBudget,
+    ParseBudgetExceeded,
+    XMLParseBudget,
+    XMLParseBudgetExceeded,
     _apply_defusing,
 )
 
@@ -65,4 +70,9 @@ __all__ = [
     "EntitiesForbidden",
     "ExternalReferenceForbidden",
     "NotSupportedError",
+    "ParseBudget",
+    "ParseBudgetExceeded",
+    "BudgetExceeded",
+    "XMLParseBudget",
+    "XMLParseBudgetExceeded",
 ]

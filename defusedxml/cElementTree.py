@@ -20,6 +20,11 @@ from .ElementTree import (
     tostring,
     DefusedXMLParser,
     ParseError,
+    BudgetExceeded,
+    ParseBudget,
+    ParseBudgetExceeded,
+    XMLParseBudget,
+    XMLParseBudgetExceeded,
 )
 
 __origin__ = "xml.etree.cElementTree"
@@ -42,6 +47,11 @@ __all__ = [
     "iterparse",
     "parse",
     "tostring",
+    "ParseBudget",
+    "ParseBudgetExceeded",
+    "BudgetExceeded",
+    "XMLParseBudget",
+    "XMLParseBudgetExceeded",
     # backwards compatibility
     "DefusedXMLParser",
 ]

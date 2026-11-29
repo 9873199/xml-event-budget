@@ -328,12 +328,48 @@ forbid_external (default: True)
   or DTD and raising an *ExternalReferenceForbidden* exception when a DTD
   or entity references an external resource.
 
+``defusedxml.ElementTree`` also accepts an optional parse budget. A budget
+is useful when DTDs and entities are already disabled but an attacker can
+still send a very deeply nested document, a large number of elements, huge
+attribute values, or very long text::
+
+   >>> from defusedxml.ElementTree import ParseBudget, fromstring
+   >>> budget = ParseBudget(
+   ...     max_depth=32,
+   ...     max_elements=10000,
+   ...     max_attribute_chars=100000,
+   ...     max_text_chars=1000000,
+   ... )
+   >>> root = fromstring(xml, budget=budget)
+
+The same ``budget=`` argument is accepted by ``parse()``, ``iterparse()``,
+``fromstring()``, ``fromstringlist()``, and ``DefusedXMLParser``. Limits
+default to ``None`` (unlimited). ``max_depth`` counts the root as depth 1;
+``max_elements`` counts all start tags; ``max_attribute_chars`` counts
+decoded attribute names and values; and ``max_text_chars`` counts decoded
+Unicode character data, not input chunks. Entity expansion is therefore
+counted by its decoded result and feeding the same document in different
+chunks does not change the counters.
+
+When a limit is exceeded, parsing raises ``ParseBudgetExceeded``. The
+exception contains ``budget_item``, ``limit``, and ``observed`` metadata,
+but does not retain any document text. The check happens before the event
+is passed to the user target and before the corresponding Element or text
+object is created. After a budget failure the parser is unusable and will
+raise ``ParseBudgetExceeded`` again rather than continue with the same
+document. Create a new parser or call a new parsing function for the next
+document; each parser has independent counters even when the same
+``ParseBudget`` instance is reused.
+
+The short aliases ``max_attributes`` and ``max_text`` are also accepted.
+
 
 defusedxml (package)
 --------------------
 
 DefusedXmlException, DTDForbidden, EntitiesForbidden,
-ExternalReferenceForbidden, NotSupportedError
+ExternalReferenceForbidden, NotSupportedError, ParseBudget,
+ParseBudgetExceeded
 
 defuse_stdlib() (*experimental*)
 

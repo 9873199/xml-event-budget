@@ -20,6 +20,8 @@ from defusedxml import (
     EntitiesForbidden,
     ExternalReferenceForbidden,
     NotSupportedError,
+    ParseBudget,
+    ParseBudgetExceeded,
 )
 
 from xml.etree.ElementTree import Element as ElementAfterImport
@@ -246,6 +248,189 @@ class TestDefusedElementTree(BaseTests):
         root.append(ElementAfterImport("after-import"))
         s = orig_elementtree.tostring(root)
         self.assertEqual(s.count(b"import"), 3, s)
+
+
+class RecordingTarget(object):
+    def __init__(self):
+        self.events = []
+
+    def start(self, tag, attrs):
+        self.events.append(("start", tag, attrs))
+
+    def end(self, tag):
+        self.events.append(("end", tag))
+
+    def data(self, data):
+        self.events.append(("data", data))
+
+    def close(self):
+        self.events.append(("close",))
+        return self
+
+
+class TestParseBudget(unittest.TestCase):
+    chunked_text = "<root>\u00e9&amp;\U0001f600xyz</root>"
+
+    def assert_budget_error(self, exc, item, limit, observed):
+        self.assertEqual(exc.budget_item, item)
+        self.assertEqual(exc.limit, limit)
+        self.assertEqual(exc.observed, observed)
+        self.assertNotIn("\u00e9", str(exc))
+        self.assertNotIn("xyz", str(exc))
+
+    def test_parse_budget_validation_and_aliases(self):
+        budget = ParseBudget(max_depth=1, max_elements=2, max_attributes=3, max_text=4)
+        self.assertEqual(budget.max_depth, 1)
+        self.assertEqual(budget.max_elements, 2)
+        self.assertEqual(budget.max_attribute_chars, 3)
+        self.assertEqual(budget.max_text_chars, 4)
+        with self.assertRaises(AttributeError):
+            budget.max_depth = 10
+        with self.assertRaises(ValueError):
+            ParseBudget(max_depth=-1)
+        with self.assertRaises(TypeError):
+            ParseBudget(unknown=1)
+
+    def test_depth_rejected_before_target(self):
+        target = RecordingTarget()
+        parser = ElementTree.DefusedXMLParser(
+            target=target, budget=ParseBudget(max_depth=1)
+        )
+        with self.assertRaises(ParseBudgetExceeded) as cm:
+            parser.feed("<root><child/></root>")
+        self.assert_budget_error(cm.exception, "depth", 1, 2)
+        self.assertEqual(
+            target.events,
+            [("start", "root", {})],
+        )
+
+    def test_element_rejected_before_target(self):
+        target = RecordingTarget()
+        parser = ElementTree.DefusedXMLParser(
+            target=target, budget=ParseBudget(max_elements=2)
+        )
+        with self.assertRaises(ParseBudgetExceeded) as cm:
+            parser.feed("<root><one/><two/></root>")
+        self.assert_budget_error(cm.exception, "elements", 2, 3)
+        self.assertEqual(
+            target.events,
+            [("start", "root", {}), ("start", "one", {}), ("end", "one")],
+        )
+
+    def test_attribute_rejected_before_target(self):
+        target = RecordingTarget()
+        parser = ElementTree.DefusedXMLParser(
+            target=target, budget=ParseBudget(max_attribute_chars=5)
+        )
+        with self.assertRaises(ParseBudgetExceeded) as cm:
+            parser.feed('<root><child a="abcdef"/></root>')
+        self.assert_budget_error(cm.exception, "attribute_chars", 5, 7)
+        self.assertEqual(target.events, [("start", "root", {})])
+
+    def test_text_rejected_before_target(self):
+        target = RecordingTarget()
+        parser = ElementTree.DefusedXMLParser(
+            target=target, budget=ParseBudget(max_text_chars=5)
+        )
+        with self.assertRaises(ParseBudgetExceeded) as cm:
+            parser.feed("<root>abcdef</root>")
+        self.assert_budget_error(cm.exception, "text_chars", 5, 6)
+        self.assertEqual(target.events, [("start", "root", {})])
+
+    def test_text_chunking_is_consistent(self):
+        chunksets = [
+            [self.chunked_text],
+            [self.chunked_text[i : i + 1] for i in range(len(self.chunked_text))],
+            [self.chunked_text[i : i + 3] for i in range(0, len(self.chunked_text), 3)],
+            [
+                self.chunked_text[: self.chunked_text.index("&")],
+                "&amp;",
+                self.chunked_text[self.chunked_text.index(";") + 1 :],
+            ],
+        ]
+        for chunks in chunksets:
+            with self.assertRaises(ParseBudgetExceeded) as cm:
+                ElementTree.fromstringlist(
+                    chunks, budget=ParseBudget(max_text_chars=5)
+                )
+            self.assert_budget_error(cm.exception, "text_chars", 5, 6)
+
+    def test_utf8_byte_chunks_and_entity_escapes(self):
+        data = self.chunked_text.encode("utf-8")
+        for step in (1, 2, 5):
+            chunks = [data[i : i + step] for i in range(0, len(data), step)]
+            with self.assertRaises(ParseBudgetExceeded) as cm:
+                ElementTree.fromstringlist(
+                    chunks, budget=ParseBudget(max_text_chars=5)
+                )
+            self.assert_budget_error(cm.exception, "text_chars", 5, 6)
+
+    def test_all_entry_points_share_semantics(self):
+        xml = self.chunked_text
+        calls = [
+            lambda: ElementTree.fromstring(xml, budget=ParseBudget(max_text_chars=5)),
+            lambda: ElementTree.fromstringlist(
+                [xml], budget=ParseBudget(max_text_chars=5)
+            ),
+            lambda: ElementTree.parse(
+                io.BytesIO(xml.encode("utf-8")),
+                budget=ParseBudget(max_text_chars=5),
+            ),
+            lambda: list(
+                ElementTree.iterparse(
+                    io.BytesIO(xml.encode("utf-8")),
+                    budget=ParseBudget(max_text_chars=5),
+                )
+            ),
+        ]
+        for call in calls:
+            with self.assertRaises(ParseBudgetExceeded) as cm:
+                call()
+            self.assert_budget_error(cm.exception, "text_chars", 5, 6)
+
+    def test_parser_is_stopped_after_failure(self):
+        target = RecordingTarget()
+        parser = ElementTree.DefusedXMLParser(
+            target=target, budget=ParseBudget(max_elements=1)
+        )
+        with self.assertRaises(ParseBudgetExceeded):
+            parser.feed("<root><child/></root>")
+        self.assertTrue(parser.failed)
+        self.assertTrue(parser.budget_exhausted)
+        before = list(target.events)
+        with self.assertRaises(ParseBudgetExceeded):
+            parser.feed("<other/>")
+        with self.assertRaises(ParseBudgetExceeded):
+            parser.close()
+        self.assertEqual(target.events, before)
+
+    def test_independent_parsers_do_not_share_counters(self):
+        budget = ParseBudget(max_elements=2)
+        p1 = ElementTree.DefusedXMLParser(budget=budget)
+        p2 = ElementTree.DefusedXMLParser(budget=budget)
+        p1.feed("<root><one>")
+        p2.feed("<root/>")
+        self.assertEqual(p1.budget_state.elements, 2)
+        self.assertEqual(p2.budget_state.elements, 1)
+        p2.close()
+
+    def test_no_budget_and_dtd_protection_are_unchanged(self):
+        self.assertEqual(
+            ElementTree.fromstring("<root><child/></root>").tag, "root"
+        )
+        with self.assertRaises(DTDForbidden):
+            ElementTree.fromstring(
+                '<!DOCTYPE root [<!ENTITY x "x">]><root/>', forbid_dtd=True
+            )
+
+    def test_recursion_limit_is_not_modified(self):
+        limit = sys.getrecursionlimit()
+        with self.assertRaises(ParseBudgetExceeded):
+            ElementTree.fromstring(
+                "<root>" + "<a>" * 1000 + "</a>" * 1000 + "</root>",
+                budget=ParseBudget(max_depth=10),
+            )
+        self.assertEqual(sys.getrecursionlimit(), limit)
 
 
 class TestDefusedcElementTree(TestDefusedElementTree):
@@ -583,6 +768,7 @@ def test_main():
     suite = unittest.TestSuite()
     cls = [
         TestDefusedElementTree,
+        TestParseBudget,
         TestDefusedcElementTree,
         TestDefusedMinidom,
         TestDefusedMinidomWithParser,

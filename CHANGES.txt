@@ -8,6 +8,8 @@ defusedxml 0.8.0
 
 - Fix testing without lxml
 - Test on 3.13-dev and PyPy 3.9
+- Add optional `ParseBudget` limits for ElementTree nesting depth, element
+  count, attribute characters, and decoded text characters.
 
 
 defusedxml 0.8.0rc2
